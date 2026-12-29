@@ -74,11 +74,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp android/app/build/outputs/apk/release/app-release.apk fitquest.apk
-          gh release view v1.1.0 >/dev/null 2>&1 || gh release create v1.1.0 \
-            --title "FitQuest v1.1.0 — Android APK" \
+          gh release view v1.2.0 >/dev/null 2>&1 || gh release create v1.2.0 \
+            --title "FitQuest v1.2.0 — Android APK" \
             --notes "Android build of FitQuest, wrapped with Capacitor and signed with the project key in signing/, so future builds install over this one as an update.
 
-          Install: allow installs from unknown sources, then open the APK. The app runs fully offline, asks for no permissions and stores everything on the device.
+          New in v1.2.0: voice. The workout runner reads each exercise aloud (name, target, round and rest cues), the generator, day card and exercise library have Listen buttons, and the chatbot can read its replies aloud. Speech uses the phone's built-in text-to-speech, so it works offline. Controls are in Settings → Voice & speech, plus a Voice on/off button during a session.
+
+          Install: allow installs from unknown sources, then open the APK. The app runs fully offline, asks for no permissions and stores everything on the device. Installs over v1.1.0 as an update.
 
           Web version: https://dennysonkusale-png.github.io/fitquest/"
-          gh release upload v1.1.0 fitquest.apk --clobber
+          gh release upload v1.2.0 fitquest.apk --clobber

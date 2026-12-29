@@ -319,6 +319,13 @@ html[data-theme="light"] .banner b{color:inherit}
   .botpanel{left:10px;right:10px;bottom:calc(var(--tab-h) + 80px + env(safe-area-inset-bottom));width:auto;height:min(62vh,540px)}
 }
 
+/* ============ Voice / speech ============ */
+.speakbtn{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border:0;border-radius:7px;background:transparent;color:var(--txt3);vertical-align:middle;cursor:pointer;flex:0 0 22px}
+.speakbtn:hover{background:var(--card2);color:var(--accent)}
+.speakbtn svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.iconbtn.voice-on{color:var(--accent);border-color:var(--accent)}
+.msg .speakbtn{width:20px;height:20px;margin-left:4px;flex:0 0 20px}
+
 /* ============ Responsive ============ */
 @media(max-width:1000px){
   .sidebar{display:none}
@@ -360,7 +367,7 @@ html[data-theme="light"] .banner b{color:inherit}
     <button class="navitem" data-nav="coach"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-5A8 8 0 1 1 21 12Z"/><path d="M9 11h.01M13 11h.01M17 11h.01"/></svg>AI Coach</button>
     <button class="navitem" data-nav="profile"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Profile</button>
     <button class="navitem" data-nav="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2Z"/></svg>Settings</button>
-    <div class="sidefoot">FitQuest MVP · v1.1 · All data stays on this device in your browser. Not medical advice.</div>
+    <div class="sidefoot">FitQuest MVP · v1.2 · All data stays on this device in your browser. Not medical advice.</div>
   </aside>
 
   <div class="main">
@@ -1038,7 +1045,7 @@ function pickWithRng(arr, rng) { return arr[Math.floor(rng() * arr.length)]; }
 
 /* ---------- state ---------- */
 var STORE_KEY = "fitquest_v1";
-var APP_VERSION = "1.1.0";
+var APP_VERSION = "1.2.0";
 
 function defaultState() {
   return {
@@ -1053,6 +1060,7 @@ function defaultState() {
     settings: {
       theme: "dark", accent: "green", reducedMotion: false,
       notifications: false, notifFreq: "daily", socialOptIn: false,
+      voiceWorkout: true, voiceChat: true, voiceRate: 1, voiceURI: "",
       sound: true, sampleCleared: false
     },
     challenges: [], sessions: [], assessments: [], measurements: [],
@@ -2448,6 +2456,7 @@ function workoutPreviewHtml(w) {
     '<details class="acc mt-s"><summary>Warm-up, cool-down and safety notes</summary><div class="acc-body"><ul style="margin:6px 0 0;padding-left:18px">' + w.notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join("") + '</ul></div></details>' +
     '<div class="row wrap mt"><button class="btn primary" onclick="startGeneratedWorkout()">Start workout</button>' +
     '<button class="btn" onclick="saveGeneratedAsChallenge()">Save as instant challenge</button>' +
+    '<button class="btn" onclick="speakWorkout(genState.result)">Listen</button>' +
     '<button class="btn" onclick="doGenerate(true)">Shuffle</button></div></div>';
 }
 function startGeneratedWorkout() {
@@ -2543,7 +2552,8 @@ function openExercise(id) {
     '<h3 class="mt">Common mistakes</h3><p class="small muted mt-s">' + esc(e.mistakes) + '</p>' +
     '<div class="grid g2 mt" style="gap:8px"><div class="tpl"><h4>Easier</h4><p>' + esc(e.easier) + '</p></div><div class="tpl"><h4>Harder</h4><p>' + esc(e.harder) + '</p></div></div>' +
     '<div class="banner warn mt"><span>⚠️</span><div><b>Safety:</b> ' + esc(e.safety) + '</div></div>' +
-    '<div class="row mt"><button class="btn primary" onclick="closeModal();makeWorkoutWith(\'' + e.id + '\')">Generate a workout with this</button>' +
+    '<div class="row wrap mt"><button class="btn primary" onclick="closeModal();makeWorkoutWith(\'' + e.id + '\')">Generate a workout with this</button>' +
+    (VOICE.supported ? '<button class="btn" onclick="speakExercise(\'' + e.id + '\')">Listen</button>' : '') +
     '<button class="btn" onclick="closeModal();navigate(\'generator\')">Open generator</button></div>');
 }
 function makeWorkoutWith(id) {
@@ -2911,6 +2921,7 @@ function renderCoach() {
       '<div class="row wrap mt-s">' + ["Explain today's workout", "I'm sore — what should I do?", "Suggest a 15-minute plan", "How did I do this week?", "Explain my assessment results"].map(function (q) {
         return '<button class="chip" onclick="askCoach(\'' + q.replace(/'/g, "\\'") + '\')">' + esc(q) + '</button>';
       }).join("") + '</div>' +
+      (VOICE.supported ? '<div class="row wrap mt-s"><label class="check" style="padding:0"><input type="checkbox" ' + (state.settings.voiceChat ? "checked" : "") + ' onchange="toggleVoiceSetting(\'voiceChat\')"> Read replies aloud</label></div>' : '') +
       '<p class="tiny dim mt-s">The same assistant also opens from the floating chat button on every screen. It cannot diagnose, treat, override safety rules or invent standards. In an emergency contact local emergency services.</p>' +
     '</div>';
   renderChat();
@@ -2918,8 +2929,9 @@ function renderCoach() {
 function renderChat() {
   var box = $("#chatBox");
   if (!box) return;
-  box.innerHTML = state.coachLog.map(function (m) {
-    return '<div class="msg ' + (m.who === "me" ? "me" : "bot") + '">' + esc(m.text).replace(/\n/g, "<br>") + '</div>';
+  box.innerHTML = state.coachLog.map(function (m, i) {
+    return '<div class="msg ' + (m.who === "me" ? "me" : "bot") + '">' + esc(m.text).replace(/\n/g, "<br>") +
+      (m.who === "bot" && VOICE.supported ? ' <button class="speakbtn" onclick="speakChatMessage(' + i + ')" aria-label="Read this reply aloud" title="Read aloud">' + speakIcon() + '</button>' : '') + '</div>';
   }).join("");
   box.scrollTop = box.scrollHeight;
 }
@@ -2934,6 +2946,7 @@ function sendCoach() {
   if (state.coachLog.length > 40) state.coachLog = state.coachLog.slice(-40);
   input.value = "";
   saveState(); renderChat();
+  if (state.settings.voiceChat) speakText(reply);
 }
 function findExerciseIn(text) {
   var t = text.toLowerCase();
@@ -3119,6 +3132,17 @@ function renderSettings() {
         '</select></label>' +
         '<button class="btn sm mt-s" onclick="sendTestNotification()">Send a test reminder</button>' +
       '</div>' +
+      '<div class="card"><h3>Voice &amp; speech</h3>' +
+        (VOICE.supported
+          ? '<p class="tiny dim">Uses your device\'s built-in speech — no internet and no API key.</p>' +
+            '<label class="check mt-s"><input type="checkbox" ' + (s.voiceWorkout ? "checked" : "") + ' onchange="toggleVoiceSetting(\'voiceWorkout\')"> Speak workout cues during a session</label>' +
+            '<label class="check"><input type="checkbox" ' + (s.voiceChat ? "checked" : "") + ' onchange="toggleVoiceSetting(\'voiceChat\')"> Read chatbot replies aloud</label>' +
+            '<label class="field mt-s">Speech speed <span class="tiny dim" id="voiceRateOut">' + Number(s.voiceRate || 1).toFixed(1) + '×</span>' +
+              '<input type="range" min="0.7" max="1.4" step="0.1" value="' + (s.voiceRate || 1) + '" oninput="setVoiceRate(this.value)"></label>' +
+            '<label class="field mt-s">Voice<select id="voiceSelect" onchange="setVoiceURI(this.value)"></select></label>' +
+            '<button class="btn sm mt-s" onclick="testVoice()">Test voice</button>'
+          : '<p class="muted small">This browser offers no speech synthesis, so the listen buttons are hidden. Chrome, Edge and Safari on most devices support it.</p>') +
+      '</div>' +
     '</div>' +
 
     '<div class="card mt"><h3>Data</h3>' +
@@ -3152,6 +3176,7 @@ function renderSettings() {
         '<li>Exercise illustrations are simple pose diagrams, not video demonstrations.</li></ul></div></details>' +
       '<p class="tiny dim mt-s">FitQuest MVP v' + APP_VERSION + ' · Built for Denny Sonkusale · Not medical advice.</p>' +
     '</div>';
+  refreshVoiceOptions();
 }
 function setTheme(t) { state.settings.theme = t; saveState(); applySettings(); renderSettings(); }
 function setAccent(a) { state.settings.accent = a; saveState(); applySettings(); renderSettings(); }
@@ -3416,6 +3441,7 @@ function openDay(chId, idx) {
     '<p class="tiny dim mt-s">Rest ' + w.restBetween + ' s between exercises · ' + w.restRound + ' s between rounds.</p>' +
     (day.status === "done" ? '<div class="banner mt-s"><span>✅</span><div>This day is already completed.</div></div>'
       : '<div class="row wrap mt"><button class="btn primary" onclick="closeModal();startDayWorkout(\'' + c.id + '\',' + idx + ')">Start workout</button>' +
+        (VOICE.supported ? '<button class="btn" onclick="speakDay(\'' + c.id + '\',' + idx + ')">Listen</button>' : '') +
         (past ? '<button class="btn" onclick="rescheduleDay(\'' + c.id + '\',' + idx + ')">Move to today</button>' : '') +
         '<button class="btn" onclick="skipDay(\'' + c.id + '\',' + idx + ')">Skip this day</button></div>') +
     '<details class="acc mt-s"><summary>Safety notes</summary><div class="acc-body"><ul style="margin:6px 0 0;padding-left:18px">' + w.notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join("") + '</ul></div></details>');
@@ -3461,7 +3487,7 @@ function startSession(workout, ctx) {
   if (!workout || !workout.items || !workout.items.length) { toast("Nothing to start — generate a workout first."); return; }
   run = {
     workout: workout, ctx: ctx || { mode: "instant", name: workout.name },
-    steps: buildSteps(workout), step: 0, running: true,
+    steps: buildSteps(workout), step: 0, running: true, spokenStep: -1,
     timeLeft: 0, stepElapsed: 0, startedAt: Date.now(), timerId: null,
     results: {}, /* itemIdx → {actual, sets, skipped} */
     exerciseTime: 0, rpe: 5, notes: "", discomfort: false
@@ -3520,6 +3546,7 @@ function renderRunStep() {
   var total = run.steps.length;
   $("#runProgress").style.width = Math.round(run.step / total * 100) + "%";
   $("#runPos").textContent = "Step " + (run.step + 1) + " / " + total;
+  if (run.spokenStep !== run.step) { run.spokenStep = run.step; speakRunStep(); }
 
   if (cur.type === "rest") {
     run.timeLeft = run.timeLeft || cur.secs;
@@ -3530,6 +3557,7 @@ function renderRunStep() {
     controls.innerHTML =
       '<button class="btn" onclick="toggleRunPause()">' + (run.running ? "Pause" : "Resume") + '</button>' +
       '<button class="btn primary" onclick="nextStep()">Skip rest</button>' +
+      (VOICE.supported ? '<button class="btn" onclick="toggleVoiceWorkout()">' + (state.settings.voiceWorkout ? "Voice on" : "Voice off") + '</button>' : '') +
       '<button class="btn danger" onclick="openSafetyStop()">Stop</button>';
     return;
   }
@@ -3542,7 +3570,7 @@ function renderRunStep() {
   body.innerHTML =
     '<div class="runner-demo">' + demoSvg(ex.pose, { breath: it.unit === "sec" && ex.cat === "pranayama" }) + '</div>' +
     '<div class="runner-exname">' + esc(it.name) + '</div>' +
-    '<p class="runner-cue">' + esc(ex.how) + '</p>' +
+    '<p class="runner-cue">' + esc(ex.how) + (VOICE.supported ? ' <button class="speakbtn" onclick="speakExerciseHow(\'' + it.exId + '\')" aria-label="Read the instructions aloud" title="Read instructions aloud">' + speakIcon() + '</button>' : '') + '</p>' +
     '<div class="row wrap" style="justify-content:center"><span class="pill">' + esc(CAT_NAME[it.cat]) + '</span><span class="pill">' + esc(ex.muscles) + '</span>' +
       '<span class="pill">Round ' + (cur.round + 1) + ' of ' + run.workout.rounds + '</span>' + (res.replaced ? '<span class="pill orange">Replaced</span>' : '') + '</div>' +
     '<div class="setdots">' + buildSetDots(cur.itemIdx) + '</div>' +
@@ -3557,7 +3585,21 @@ function renderRunStep() {
     '<button class="btn" onclick="toggleRunPause()">' + (run.running ? "Pause" : "Resume") + '</button>' +
     '<button class="btn" onclick="skipExercise()">Skip</button>' +
     '<button class="btn" onclick="openReplace()">Replace</button>' +
+    (VOICE.supported ? '<button class="btn" onclick="toggleVoiceWorkout()">' + (state.settings.voiceWorkout ? "Voice on" : "Voice off") + '</button>' : '') +
     '<button class="btn danger" onclick="openSafetyStop()">Stop</button>';
+}
+/** Reads the current step aloud when it starts. */
+function speakRunStep() {
+  if (!run || !state.settings.voiceWorkout || !VOICE.supported) return;
+  var cur = run.steps[run.step];
+  if (!cur) return;
+  if (cur.type === "rest") {
+    speakText(cur.after === "round" ? "Round rest. " + cur.secs + " seconds." : "Rest " + cur.secs + " seconds.");
+    return;
+  }
+  var it = run.workout.items[cur.itemIdx];
+  var unit = it.unit === "sec" ? "seconds" : it.unit === "rounds" ? "rounds" : "reps";
+  speakText(it.name + ". " + it.reps + " " + unit + ". Round " + (cur.round + 1) + " of " + run.workout.rounds + ".");
 }
 function buildSetDots(itemIdx) {
   var dots = "";
@@ -3663,6 +3705,7 @@ function finishSession(early) {
   totalEx = run.workout.items.length * run.workout.rounds;
   doneEx = Math.min(totalEx, setsDone);
   var completion = totalEx ? Math.round(doneEx / totalEx * 100) : 0;
+  if (state.settings.voiceWorkout && VOICE.supported) speakText(early ? "Session ended. " + completion + " percent done." : "Workout complete. " + completion + " percent done.");
   var elapsedSec = Math.round((Date.now() - run.startedAt) / 1000);
   var items = run.workout.items.map(function (it, i) {
     var r = run.results[i];
@@ -3711,6 +3754,7 @@ function discardSession() {
 }
 function closeRunner() {
   stopTick();
+  stopSpeaking();
   run = null;
   $("#runner").classList.remove("on");
   document.body.style.overflow = "";
@@ -3875,6 +3919,206 @@ function init() {
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
 else init();
 /* =====================================================================
+   FitQuest — voice / speech
+   Text-to-speech for workouts, the exercise library and the chatbot.
+   Uses the browser's built-in SpeechSynthesis (no network, no API key).
+   Every call is guarded, so a device without speech simply hides the
+   listen buttons.
+   ===================================================================== */
+
+var VOICE = {
+  supported: typeof window !== "undefined" && !!window.speechSynthesis && typeof window.SpeechSynthesisUtterance === "function",
+  voices: [],
+  listening: false,
+  recog: null
+};
+
+function speakIcon() {
+  return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4Z"/><path d="M16 9a4 4 0 0 1 0 6"/></svg>';
+}
+
+function initVoice() {
+  if (!VOICE.supported) return;
+  var load = function () { try { VOICE.voices = window.speechSynthesis.getVoices() || []; } catch (e) { VOICE.voices = []; } };
+  load();
+  try {
+    if (typeof window.speechSynthesis.addEventListener === "function") window.speechSynthesis.addEventListener("voiceschanged", load);
+    else window.speechSynthesis.onvoiceschanged = load;
+  } catch (e) { /* ignore */ }
+  setTimeout(load, 400);
+}
+
+function voiceList() {
+  if (!VOICE.supported) return [];
+  try {
+    var v = window.speechSynthesis.getVoices() || [];
+    if (v.length) VOICE.voices = v;
+  } catch (e) { /* ignore */ }
+  return VOICE.voices || [];
+}
+
+function pickVoice() {
+  var vs = voiceList();
+  if (!vs.length) return null;
+  var wanted = state.settings.voiceURI;
+  if (wanted) {
+    var hit = vs.find(function (v) { return v.voiceURI === wanted; });
+    if (hit) return hit;
+  }
+  return vs.find(function (v) { return /en[-_]IN/i.test(v.lang); }) ||
+    vs.find(function (v) { return /en[-_](GB|US)/i.test(v.lang) && /female|natural|google/i.test(v.name); }) ||
+    vs.find(function (v) { return /^en/i.test(v.lang); }) || vs[0];
+}
+
+/** Speak text with the chosen voice. opts.rate overrides the saved rate. */
+function speakText(text, opts) {
+  if (!VOICE.supported || !text) return false;
+  try {
+    window.speechSynthesis.cancel();
+    var clean = String(text)
+      .replace(/[\u2022\u00b7\u2014\u2013]/g, " ")
+      .replace(/[✓✅⚠️🛑📈🎖️🏆🎉]/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (!clean) return false;
+    var u = new SpeechSynthesisUtterance(clean);
+    var v = pickVoice();
+    if (v) { u.voice = v; u.lang = v.lang; } else { u.lang = "en-IN"; }
+    u.rate = (opts && opts.rate) || state.settings.voiceRate || 1;
+    u.pitch = 1;
+    u.volume = 1;
+    window.speechSynthesis.speak(u);
+    return true;
+  } catch (e) { return false; }
+}
+
+function stopSpeaking() {
+  if (!VOICE.supported) return;
+  try { window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+}
+
+/** Reads a whole generated workout: name, exercises, rounds, rests. */
+function speakWorkout(w) {
+  if (!w) return;
+  if (!VOICE.supported) { toast("This browser has no speech support."); return; }
+  var parts = [w.name + ". About " + w.estMinutes + " minutes. " + w.rounds + " round" + (w.rounds > 1 ? "s" : "") + "."];
+  w.items.forEach(function (it, i) {
+    var unit = it.unit === "sec" ? "seconds" : it.unit === "rounds" ? "rounds" : "reps";
+    parts.push("Exercise " + (i + 1) + ": " + it.name + ", " + it.reps + " " + unit + ".");
+  });
+  parts.push("Rest " + w.restBetween + " seconds between exercises and " + w.restRound + " seconds between rounds.");
+  speakText(parts.join(" "));
+  toast("Reading the workout aloud.");
+}
+
+function speakDay(chId, idx) {
+  var c = state.challenges.find(function (x) { return x.id === chId; });
+  if (!c) return;
+  var w = dayWorkout(c, idx);
+  speakWorkout(w);
+}
+
+function speakExercise(id) {
+  var e = EX_BY_ID[id];
+  if (!e) return;
+  if (!VOICE.supported) { toast("This browser has no speech support."); return; }
+  speakText(e.name + ". " + e.desc + " How to do it: " + e.how + " Breathing: " + e.breath + " Safety: " + e.safety);
+  toast("Reading the exercise aloud.");
+}
+
+function speakExerciseHow(exId) {
+  var e = EX_BY_ID[exId];
+  if (!e) return;
+  speakText(e.name + ". " + e.how + " " + e.breath);
+}
+
+function speakChatMessage(i) {
+  var m = state.coachLog[i];
+  if (m && m.who === "bot") speakText(m.text);
+}
+
+/* ---------- toggles ---------- */
+function toggleVoiceSetting(key) {
+  state.settings[key] = !state.settings[key];
+  if (!state.settings.voiceWorkout && !state.settings.voiceChat) stopSpeaking();
+  saveState();
+  renderSettings();
+  if (currentView === "coach") renderCoach();
+  var bv = $("#botVoice"); if (bv) bv.classList.toggle("voice-on", !!state.settings.voiceChat);
+  toast(key === "voiceWorkout"
+    ? (state.settings.voiceWorkout ? "Workout voice cues on." : "Workout voice cues off.")
+    : (state.settings.voiceChat ? "Chatbot will read replies aloud." : "Chatbot replies will stay silent."));
+}
+
+function toggleVoiceWorkout() {
+  state.settings.voiceWorkout = !state.settings.voiceWorkout;
+  if (!state.settings.voiceWorkout) stopSpeaking();
+  saveState();
+  toast(state.settings.voiceWorkout ? "Voice cues on." : "Voice cues off.");
+  if (run) renderRunStep();
+}
+
+function setVoiceRate(v) {
+  state.settings.voiceRate = Number(v) || 1;
+  saveState();
+  var el = $("#voiceRateOut");
+  if (el) el.textContent = state.settings.voiceRate.toFixed(1) + "×";
+}
+
+function setVoiceURI(uri) {
+  state.settings.voiceURI = uri || "";
+  saveState();
+  speakText("This is how I will read your workout.");
+}
+
+function testVoice() {
+  if (!VOICE.supported) { toast("This browser has no speech support."); return; }
+  speakText("FitQuest voice is on. Push-up, twelve reps, round one of three.");
+}
+
+function refreshVoiceOptions() {
+  var sel = $("#voiceSelect");
+  if (!sel) return;
+  var vs = voiceList();
+  if (!vs.length) { sel.innerHTML = '<option value="">No voices found yet</option>'; return; }
+  sel.innerHTML = '<option value="">Auto (preferred English voice)</option>' + vs.map(function (v) {
+    return '<option value="' + esc(v.voiceURI) + '"' + (state.settings.voiceURI === v.voiceURI ? " selected" : "") + '>' + esc(v.name + " · " + v.lang) + '</option>';
+  }).join("");
+}
+
+/* ---------- voice input for the chatbot (optional) ---------- */
+function micSupported() {
+  return typeof window !== "undefined" && !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+}
+function toggleMic() {
+  if (!micSupported()) { toast("Voice input is not supported in this browser."); return; }
+  var input = $("#botInput");
+  if (VOICE.listening && VOICE.recog) {
+    try { VOICE.recog.stop(); } catch (e) { /* ignore */ }
+    return;
+  }
+  try {
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    var r = new SR();
+    r.lang = "en-IN";
+    r.interimResults = false;
+    r.maxAlternatives = 1;
+    r.onresult = function (ev) {
+      var text = ev.results && ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : "";
+      if (text && input) { input.value = text; sendBot(); }
+    };
+    r.onerror = function () { toast("Could not hear that — try again."); };
+    r.onend = function () { VOICE.listening = false; var b = $("#botMic"); if (b) b.classList.remove("voice-on"); };
+    VOICE.recog = r;
+    VOICE.listening = true;
+    var btn = $("#botMic"); if (btn) btn.classList.add("voice-on");
+    r.start();
+    toast("Listening…");
+  } catch (e) { toast("Voice input is not available right now."); }
+}
+
+initVoice();
+/* =====================================================================
    FitQuest — floating chatbot: an assistant bubble on every screen.
    It shares the same conversation (state.coachLog) and safety rules as
    the AI Coach tab, and adds quick actions that open screens or start
@@ -3901,15 +4145,19 @@ function setupChatbot() {
   panel.innerHTML =
     '<div class="bothead"><div class="logo" aria-hidden="true">FQ</div>' +
       '<div class="grow"><b>FitQuest Assistant</b><small>Offline · rule-based · not medical advice</small></div>' +
+      (VOICE.supported ? '<button class="iconbtn' + (state.settings.voiceChat ? " voice-on" : "") + '" id="botVoice" aria-label="Read replies aloud" title="Read replies aloud"><svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4Z"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg></button>' : '') +
       '<button class="iconbtn" id="botClose" aria-label="Close assistant"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>' +
     '<div class="botmsgs" id="botMsgs"></div>' +
     '<div class="botactions" id="botActions"></div>' +
     '<div class="botinput"><input id="botInput" type="text" placeholder="Ask about an exercise, a plan, your week…" aria-label="Message the assistant">' +
+      (micSupported() ? '<button class="iconbtn" id="botMic" onclick="toggleMic()" aria-label="Speak to the assistant" title="Speak to the assistant"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>' : '') +
       '<button class="btn primary sm" id="botSend">Send</button></div>';
 
   document.body.appendChild(fab);
   document.body.appendChild(panel);
   $("#botClose").addEventListener("click", function () { toggleBot(false); });
+  var bv = $("#botVoice");
+  if (bv) bv.addEventListener("click", function () { toggleVoiceSetting("voiceChat"); bv.classList.toggle("voice-on", state.settings.voiceChat); });
   $("#botSend").addEventListener("click", function () { sendBot(); });
   $("#botInput").addEventListener("keydown", function (ev) { if (ev.key === "Enter") sendBot(); });
 }
@@ -3925,6 +4173,7 @@ function toggleBot(force) {
   if (!panel) return;
   botOpen = force == null ? !botOpen : !!force;
   panel.classList.toggle("on", botOpen);
+  if (!botOpen) stopSpeaking();
   if (fab) fab.style.display = botOpen ? "none" : "";
   if (botOpen) {
     ensureCoachGreeting();
@@ -3937,8 +4186,9 @@ function toggleBot(force) {
 function renderBotMsgs() {
   var box = $("#botMsgs");
   if (!box) return;
-  box.innerHTML = state.coachLog.map(function (m) {
-    return '<div class="msg ' + (m.who === "me" ? "me" : "bot") + '">' + esc(m.text).replace(/\n/g, "<br>") + '</div>';
+  box.innerHTML = state.coachLog.map(function (m, i) {
+    return '<div class="msg ' + (m.who === "me" ? "me" : "bot") + '">' + esc(m.text).replace(/\n/g, "<br>") +
+      (m.who === "bot" && VOICE.supported ? ' <button class="speakbtn" onclick="speakChatMessage(' + i + ')" aria-label="Read this reply aloud" title="Read aloud">' + speakIcon() + '</button>' : '') + '</div>';
   }).join("");
   box.scrollTop = box.scrollHeight;
 }
@@ -3956,6 +4206,7 @@ function botAsk(text) {
   renderBotMsgs();
   renderBotActions(text, reply);
   if (currentView === "coach") renderChat();
+  if (state.settings.voiceChat) speakText(reply);
 }
 
 function sendBot() {

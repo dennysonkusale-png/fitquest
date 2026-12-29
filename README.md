@@ -3,7 +3,7 @@
 **Live web app:** https://dennysonkusale-png.github.io/fitquest/
 **Android APK:** https://github.com/dennysonkusale-png/fitquest/releases/latest
 
-Version 1.1 — floating chatbot on every screen, published as a PWA and an Android app.
+Version 1.2 — voice: workouts, exercises and chatbot replies can be read aloud, published as a PWA and an Android app.
 
 ## Install
 
@@ -35,6 +35,7 @@ Tip: on Android, open the live link in Chrome and use "Add to Home screen" for a
 | Progress | Weekly/monthly/quarterly/yearly views, frequency chart, session-length trend, personal records, optional measurements, CSV/JSON export, printable report |
 | Achievements | 16 badges, points, levels, milestone timeline, opt-in sample leaderboard, friend-challenge layout, completion certificates |
 | AI Coach | Offline rule-based assistant: explains exercises, alternatives, plans, week summary, assessment explanation, recovery; refuses diagnosis and escalates red flags |
+| Voice / speech | Text-to-speech with the device's built-in voice (no internet, no key): the runner reads each exercise name, target, round and rest cue aloud; Listen buttons on the generator preview, day card, exercise detail and every chatbot reply; speed and voice pickers plus two toggles in Settings → Voice & speech; optional voice input (mic) in the chatbot where the browser supports it |
 | Floating chatbot | Chat bubble on every screen (bottom-right on desktop, above the tab bar on mobile) that opens the same assistant in a panel, with contextual quick-action chips that open a screen or start a 5-minute workout, mobility or breathing session. It shares the AI Coach conversation and safety rules |
 | Custom builder | Name, schedule, duration, weekly pattern, categories, exercises, equipment, difficulty, volume, recovery, visibility, reminder; conflict and load warnings |
 | Profile and Settings | Profile fields with reasons, theme, accent, reduced motion, sound, reminders, privacy, data export/import/reset, built-in self-tests |

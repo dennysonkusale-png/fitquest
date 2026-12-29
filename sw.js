@@ -1,5 +1,5 @@
 /* FitQuest service worker — keeps the single-file app available offline. */
-const CACHE = "fitquest-v1.1.0";
+const CACHE = "fitquest-v1.2.0";
 const ASSETS = [
   "./",
   "./index.html",
