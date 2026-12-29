@@ -367,7 +367,7 @@ html[data-theme="light"] .banner b{color:inherit}
     <button class="navitem" data-nav="coach"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-5A8 8 0 1 1 21 12Z"/><path d="M9 11h.01M13 11h.01M17 11h.01"/></svg>AI Coach</button>
     <button class="navitem" data-nav="profile"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Profile</button>
     <button class="navitem" data-nav="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2Z"/></svg>Settings</button>
-    <div class="sidefoot">FitQuest MVP · v1.2 · All data stays on this device in your browser. Not medical advice.</div>
+    <div class="sidefoot">FitQuest MVP · v1.2.1 · All data stays on this device in your browser. Not medical advice.</div>
   </aside>
 
   <div class="main">
@@ -1045,7 +1045,7 @@ function pickWithRng(arr, rng) { return arr[Math.floor(rng() * arr.length)]; }
 
 /* ---------- state ---------- */
 var STORE_KEY = "fitquest_v1";
-var APP_VERSION = "1.2.0";
+var APP_VERSION = "1.2.1";
 
 function defaultState() {
   return {
@@ -3134,7 +3134,7 @@ function renderSettings() {
       '</div>' +
       '<div class="card"><h3>Voice &amp; speech</h3>' +
         (VOICE.supported
-          ? '<p class="tiny dim">Uses your device\'s built-in speech — no internet and no API key.</p>' +
+          ? '<p class="tiny dim">Engine: <b>' + esc(voiceEngineName()) + '</b> — no internet and no API key.</p>' +
             '<label class="check mt-s"><input type="checkbox" ' + (s.voiceWorkout ? "checked" : "") + ' onchange="toggleVoiceSetting(\'voiceWorkout\')"> Speak workout cues during a session</label>' +
             '<label class="check"><input type="checkbox" ' + (s.voiceChat ? "checked" : "") + ' onchange="toggleVoiceSetting(\'voiceChat\')"> Read chatbot replies aloud</label>' +
             '<label class="field mt-s">Speech speed <span class="tiny dim" id="voiceRateOut">' + Number(s.voiceRate || 1).toFixed(1) + '×</span>' +
@@ -3926,19 +3926,47 @@ else init();
    listen buttons.
    ===================================================================== */
 
+var WEB_SPEECH = typeof window !== "undefined" && !!window.speechSynthesis && typeof window.SpeechSynthesisUtterance === "function";
+
+/* Native Android text-to-speech plugin, added to the APK build by scripts/patch-android.js.
+   Android WebView has no Web Speech API, so this is what makes voice work in the app. */
+var NATIVE_TTS = null;
+try {
+  var CAP = typeof window !== "undefined" ? window.Capacitor : null;
+  if (CAP && typeof CAP.isNativePlatform === "function" && CAP.isNativePlatform() && CAP.Plugins && CAP.Plugins.NativeTts) {
+    NATIVE_TTS = CAP.Plugins.NativeTts;
+  }
+} catch (e) { NATIVE_TTS = null; }
+var NATIVE_TTS_OK = !!(NATIVE_TTS && typeof NATIVE_TTS.speak === "function");
+
 var VOICE = {
-  supported: typeof window !== "undefined" && !!window.speechSynthesis && typeof window.SpeechSynthesisUtterance === "function",
+  supported: WEB_SPEECH || NATIVE_TTS_OK,
   voices: [],
   listening: false,
   recog: null
 };
+
+function voiceEngineName() {
+  if (NATIVE_TTS_OK) return "Android device text-to-speech";
+  if (WEB_SPEECH) return "Browser speech synthesis";
+  return "Not available";
+}
 
 function speakIcon() {
   return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4Z"/><path d="M16 9a4 4 0 0 1 0 6"/></svg>';
 }
 
 function initVoice() {
-  if (!VOICE.supported) return;
+  if (WEB_SPEECH) {
+    /* Chrome only allows speech after a user gesture: unlock on the first tap. */
+    try {
+      document.addEventListener("pointerdown", function unlock() {
+        document.removeEventListener("pointerdown", unlock);
+        try { var u = new SpeechSynthesisUtterance(" "); u.volume = 0; window.speechSynthesis.speak(u); } catch (e) { /* ignore */ }
+      }, { once: true });
+    } catch (e) { /* ignore */ }
+  }
+  if (!WEB_SPEECH) return;
   var load = function () { try { VOICE.voices = window.speechSynthesis.getVoices() || []; } catch (e) { VOICE.voices = []; } };
   load();
   try {
@@ -3972,35 +4000,62 @@ function pickVoice() {
 
 /** Speak text with the chosen voice. opts.rate overrides the saved rate. */
 function speakText(text, opts) {
-  if (!VOICE.supported || !text) return false;
+  if (!text) return false;
+  var clean = String(text)
+    .replace(/[\u2022\u00b7\u2014\u2013]/g, " ")
+    .replace(/[\u2713\u2705\u26a0\ufe0f\ud83d\uded1\ud83d\udcc8\ud83c\udf96\ufe0f\ud83c\udfc6\ud83c\udf89]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!clean) return false;
+  var rate = (opts && opts.rate) || state.settings.voiceRate || 1;
+
+  /* 1. Android app: native text-to-speech through the Capacitor plugin */
+  if (NATIVE_TTS_OK) {
+    try {
+      var pr = NATIVE_TTS.speak({ text: clean, rate: rate });
+      if (pr && typeof pr.catch === "function") {
+        pr.catch(function () { if (WEB_SPEECH) webSpeak(clean, rate); });
+      }
+      return true;
+    } catch (e) { /* fall through to the browser voice */ }
+  }
+
+  /* 2. Browser: the Web Speech API */
+  if (WEB_SPEECH) { webSpeak(clean, rate); return true; }
+  return false;
+}
+
+function webSpeak(clean, rate) {
   try {
-    window.speechSynthesis.cancel();
-    var clean = String(text)
-      .replace(/[\u2022\u00b7\u2014\u2013]/g, " ")
-      .replace(/[✓✅⚠️🛑📈🎖️🏆🎉]/g, "")
-      .replace(/\s+/g, " ")
-      .trim();
-    if (!clean) return false;
+    var synth = window.speechSynthesis;
+    var busy = synth.speaking || synth.pending;
+    if (busy) synth.cancel();
     var u = new SpeechSynthesisUtterance(clean);
     var v = pickVoice();
     if (v) { u.voice = v; u.lang = v.lang; } else { u.lang = "en-IN"; }
-    u.rate = (opts && opts.rate) || state.settings.voiceRate || 1;
+    u.rate = rate;
     u.pitch = 1;
     u.volume = 1;
-    window.speechSynthesis.speak(u);
-    return true;
-  } catch (e) { return false; }
+    u.onerror = function (ev) {
+      if (ev && (ev.error === "not-allowed" || ev.error === "synthesis-failed" || ev.error === "audio-busy")) {
+        toast("Tap the page once, then press the speaker again.");
+      }
+    };
+    var fire = function () { try { synth.speak(u); } catch (e) { /* ignore */ } };
+    /* Chrome drops an utterance that follows cancel() too closely */
+    if (busy) setTimeout(fire, 90); else fire();
+  } catch (e) { /* ignore */ }
 }
 
 function stopSpeaking() {
-  if (!VOICE.supported) return;
-  try { window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+  if (NATIVE_TTS_OK) { try { var pr = NATIVE_TTS.stop(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) { /* ignore */ } }
+  if (WEB_SPEECH) { try { window.speechSynthesis.cancel(); } catch (e) { /* ignore */ } }
 }
 
 /** Reads a whole generated workout: name, exercises, rounds, rests. */
 function speakWorkout(w) {
   if (!w) return;
-  if (!VOICE.supported) { toast("This browser has no speech support."); return; }
+  if (!VOICE.supported) { toast("No speech engine on this device."); return; }
   var parts = [w.name + ". About " + w.estMinutes + " minutes. " + w.rounds + " round" + (w.rounds > 1 ? "s" : "") + "."];
   w.items.forEach(function (it, i) {
     var unit = it.unit === "sec" ? "seconds" : it.unit === "rounds" ? "rounds" : "reps";
@@ -4021,7 +4076,7 @@ function speakDay(chId, idx) {
 function speakExercise(id) {
   var e = EX_BY_ID[id];
   if (!e) return;
-  if (!VOICE.supported) { toast("This browser has no speech support."); return; }
+  if (!VOICE.supported) { toast("No speech engine on this device."); return; }
   speakText(e.name + ". " + e.desc + " How to do it: " + e.how + " Breathing: " + e.breath + " Safety: " + e.safety);
   toast("Reading the exercise aloud.");
 }
@@ -4072,8 +4127,9 @@ function setVoiceURI(uri) {
 }
 
 function testVoice() {
-  if (!VOICE.supported) { toast("This browser has no speech support."); return; }
-  speakText("FitQuest voice is on. Push-up, twelve reps, round one of three.");
+  if (!VOICE.supported) { toast("No speech engine on this device."); return; }
+  var ok = speakText("FitQuest voice is on. Push-up, twelve reps, round one of three.");
+  toast(ok ? "Speaking with " + voiceEngineName() + " — turn the volume up." : "Could not start speech.");
 }
 
 function refreshVoiceOptions() {
