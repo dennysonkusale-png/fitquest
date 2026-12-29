@@ -320,11 +320,13 @@ html[data-theme="light"] .banner b{color:inherit}
 }
 
 /* ============ Voice / speech ============ */
-.speakbtn{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border:0;border-radius:7px;background:transparent;color:var(--txt3);vertical-align:middle;cursor:pointer;flex:0 0 22px}
-.speakbtn:hover{background:var(--card2);color:var(--accent)}
-.speakbtn svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.speakbtn{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border:0;border-radius:9px;background:transparent;color:var(--txt2);vertical-align:middle;cursor:pointer;flex:0 0 32px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.speakbtn:hover,.speakbtn:active{background:var(--card2);color:var(--accent)}
+.speakbtn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .iconbtn.voice-on{color:var(--accent);border-color:var(--accent)}
-.msg .speakbtn{width:20px;height:20px;margin-left:4px;flex:0 0 20px}
+.msg .speakbtn{width:34px;height:34px;margin-left:6px;flex:0 0 34px;background:var(--card2);border:1px solid var(--line2);color:var(--accent)}
+.msg .speakbtn svg{width:18px;height:18px}
+@media(max-width:600px){.msg .speakbtn{width:38px;height:38px;flex:0 0 38px}}
 
 /* ============ Responsive ============ */
 @media(max-width:1000px){
@@ -367,7 +369,7 @@ html[data-theme="light"] .banner b{color:inherit}
     <button class="navitem" data-nav="coach"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-5A8 8 0 1 1 21 12Z"/><path d="M9 11h.01M13 11h.01M17 11h.01"/></svg>AI Coach</button>
     <button class="navitem" data-nav="profile"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Profile</button>
     <button class="navitem" data-nav="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2Z"/></svg>Settings</button>
-    <div class="sidefoot">FitQuest MVP · v1.2.1 · All data stays on this device in your browser. Not medical advice.</div>
+    <div class="sidefoot">FitQuest MVP · v1.2.2 · All data stays on this device in your browser. Not medical advice.</div>
   </aside>
 
   <div class="main">
@@ -1045,7 +1047,7 @@ function pickWithRng(arr, rng) { return arr[Math.floor(rng() * arr.length)]; }
 
 /* ---------- state ---------- */
 var STORE_KEY = "fitquest_v1";
-var APP_VERSION = "1.2.1";
+var APP_VERSION = "1.2.2";
 
 function defaultState() {
   return {
@@ -3134,7 +3136,7 @@ function renderSettings() {
       '</div>' +
       '<div class="card"><h3>Voice &amp; speech</h3>' +
         (VOICE.supported
-          ? '<p class="tiny dim">Engine: <b>' + esc(voiceEngineName()) + '</b> — no internet and no API key.</p>' +
+          ? '<p class="tiny dim">Engine: <b>' + esc(voiceDiag()) + '</b> — no internet and no API key.</p>' +
             '<label class="check mt-s"><input type="checkbox" ' + (s.voiceWorkout ? "checked" : "") + ' onchange="toggleVoiceSetting(\'voiceWorkout\')"> Speak workout cues during a session</label>' +
             '<label class="check"><input type="checkbox" ' + (s.voiceChat ? "checked" : "") + ' onchange="toggleVoiceSetting(\'voiceChat\')"> Read chatbot replies aloud</label>' +
             '<label class="field mt-s">Speech speed <span class="tiny dim" id="voiceRateOut">' + Number(s.voiceRate || 1).toFixed(1) + '×</span>' +
@@ -3921,35 +3923,48 @@ else init();
 /* =====================================================================
    FitQuest — voice / speech
    Text-to-speech for workouts, the exercise library and the chatbot.
-   Uses the browser's built-in SpeechSynthesis (no network, no API key).
-   Every call is guarded, so a device without speech simply hides the
-   listen buttons.
+   Two engines, picked automatically:
+     1. Android app  → native TextToSpeech through the Capacitor plugin
+        "NativeTts" (added by scripts/patch-android.js). Android WebView
+        has no Web Speech API, so this is what makes the APK speak.
+     2. Browser      → the Web Speech API (Chrome, Edge, Safari, Firefox).
+   Every call is guarded: a device without either engine shows a message
+   instead of failing silently.
    ===================================================================== */
 
 var WEB_SPEECH = typeof window !== "undefined" && !!window.speechSynthesis && typeof window.SpeechSynthesisUtterance === "function";
 
-/* Native Android text-to-speech plugin, added to the APK build by scripts/patch-android.js.
-   Android WebView has no Web Speech API, so this is what makes voice work in the app. */
-var NATIVE_TTS = null;
-try {
-  var CAP = typeof window !== "undefined" ? window.Capacitor : null;
-  if (CAP && typeof CAP.isNativePlatform === "function" && CAP.isNativePlatform() && CAP.Plugins && CAP.Plugins.NativeTts) {
-    NATIVE_TTS = CAP.Plugins.NativeTts;
-  }
-} catch (e) { NATIVE_TTS = null; }
-var NATIVE_TTS_OK = !!(NATIVE_TTS && typeof NATIVE_TTS.speak === "function");
+/* Look the native plugin up on every call: Capacitor's globals can arrive
+   a moment after the page script starts. */
+function getNativeTts() {
+  try {
+    var CAP = typeof window !== "undefined" ? window.Capacitor : null;
+    if (CAP && typeof CAP.isNativePlatform === "function" && CAP.isNativePlatform() &&
+        CAP.Plugins && CAP.Plugins.NativeTts && typeof CAP.Plugins.NativeTts.speak === "function") {
+      return CAP.Plugins.NativeTts;
+    }
+  } catch (e) { /* ignore */ }
+  return null;
+}
 
-var VOICE = {
-  supported: WEB_SPEECH || NATIVE_TTS_OK,
-  voices: [],
-  listening: false,
-  recog: null
-};
+var VOICE = { voices: [], listening: false, recog: null };
+/* supported is a live check, not a value frozen at start-up */
+try {
+  Object.defineProperty(VOICE, "supported", {
+    get: function () { return WEB_SPEECH || !!getNativeTts(); },
+    enumerable: true
+  });
+} catch (e) { VOICE.supported = WEB_SPEECH; }
 
 function voiceEngineName() {
-  if (NATIVE_TTS_OK) return "Android device text-to-speech";
+  if (getNativeTts()) return "Android device text-to-speech";
   if (WEB_SPEECH) return "Browser speech synthesis";
   return "Not available";
+}
+
+function voiceDiag() {
+  var v = voiceList();
+  return voiceEngineName() + " · " + v.length + " voice" + (v.length === 1 ? "" : "s") + " found";
 }
 
 function speakIcon() {
@@ -3977,7 +3992,7 @@ function initVoice() {
 }
 
 function voiceList() {
-  if (!VOICE.supported) return [];
+  if (!WEB_SPEECH) return [];
   try {
     var v = window.speechSynthesis.getVoices() || [];
     if (v.length) VOICE.voices = v;
@@ -3998,6 +4013,25 @@ function pickVoice() {
     vs.find(function (v) { return /^en/i.test(v.lang); }) || vs[0];
 }
 
+/** Split long text into sentences Chrome can speak without cutting off. */
+function splitForSpeech(text) {
+  var sentences = String(text).match(/[^.!?]+[.!?]*/g) || [String(text)];
+  var out = [], cur = "";
+  sentences.forEach(function (s) {
+    s = s.replace(/\s+/g, " ").trim();
+    if (!s) return;
+    if (cur && (cur.length + s.length + 1) > 180) { out.push(cur); cur = s; }
+    else cur = cur ? cur + " " + s : s;
+  });
+  if (cur) out.push(cur);
+  var final = [];
+  out.forEach(function (p) {
+    while (p.length > 240) { final.push(p.slice(0, 240)); p = p.slice(240); }
+    if (p) final.push(p);
+  });
+  return final.length ? final : [String(text)];
+}
+
 /** Speak text with the chosen voice. opts.rate overrides the saved rate. */
 function speakText(text, opts) {
   if (!text) return false;
@@ -4010,11 +4044,16 @@ function speakText(text, opts) {
   var rate = (opts && opts.rate) || state.settings.voiceRate || 1;
 
   /* 1. Android app: native text-to-speech through the Capacitor plugin */
-  if (NATIVE_TTS_OK) {
+  var native = getNativeTts();
+  if (native) {
     try {
-      var pr = NATIVE_TTS.speak({ text: clean, rate: rate });
-      if (pr && typeof pr.catch === "function") {
-        pr.catch(function () { if (WEB_SPEECH) webSpeak(clean, rate); });
+      var pr = native.speak({ text: clean, rate: rate });
+      if (pr && typeof pr.then === "function") {
+        pr.catch(function (err) {
+          var msg = (err && (err.message || err.errorMessage)) || "";
+          if (WEB_SPEECH) { webSpeak(clean, rate); return; }
+          toast("Voice engine could not speak" + (msg ? " (" + msg + ")" : "") + ". Check that Text-to-speech is on in Android settings.");
+        });
       }
       return true;
     } catch (e) { /* fall through to the browser voice */ }
@@ -4030,25 +4069,47 @@ function webSpeak(clean, rate) {
     var synth = window.speechSynthesis;
     var busy = synth.speaking || synth.pending;
     if (busy) synth.cancel();
-    var u = new SpeechSynthesisUtterance(clean);
-    var v = pickVoice();
-    if (v) { u.voice = v; u.lang = v.lang; } else { u.lang = "en-IN"; }
-    u.rate = rate;
-    u.pitch = 1;
-    u.volume = 1;
-    u.onerror = function (ev) {
-      if (ev && (ev.error === "not-allowed" || ev.error === "synthesis-failed" || ev.error === "audio-busy")) {
-        toast("Tap the page once, then press the speaker again.");
-      }
+    var chunks = splitForSpeech(clean);
+    var voice = pickVoice();
+
+    var fire = function () {
+      try { synth.resume(); } catch (e) { /* ignore */ }
+      chunks.forEach(function (chunk, i) {
+        var u = new SpeechSynthesisUtterance(chunk);
+        if (voice) { u.voice = voice; u.lang = voice.lang; } else { u.lang = "en-IN"; }
+        u.rate = rate;
+        u.pitch = 1;
+        u.volume = 1;
+        if (i === 0) {
+          var started = false;
+          u.onstart = function () { started = true; };
+          u.onerror = function (ev) {
+            var err = ev && ev.error;
+            if (err === "not-allowed" || err === "synthesis-failed" || err === "audio-busy") {
+              toast("Tap the page once, then press the speaker again.");
+            }
+          };
+          /* Chrome sometimes leaves speech paused after a cancel — nudge it once */
+          setTimeout(function () {
+            if (!started && !synth.speaking && !synth.pending) {
+              try { synth.resume(); synth.speak(u); } catch (e) { /* ignore */ }
+            }
+          }, 1500);
+        }
+        try { synth.speak(u); } catch (e) { /* ignore */ }
+      });
     };
-    var fire = function () { try { synth.speak(u); } catch (e) { /* ignore */ } };
+
     /* Chrome drops an utterance that follows cancel() too closely */
-    if (busy) setTimeout(fire, 90); else fire();
+    if (busy) setTimeout(fire, 120); else fire();
   } catch (e) { /* ignore */ }
 }
 
 function stopSpeaking() {
-  if (NATIVE_TTS_OK) { try { var pr = NATIVE_TTS.stop(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) { /* ignore */ } }
+  var native = getNativeTts();
+  if (native && typeof native.stop === "function") {
+    try { var pr = native.stop(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) { /* ignore */ }
+  }
   if (WEB_SPEECH) { try { window.speechSynthesis.cancel(); } catch (e) { /* ignore */ } }
 }
 
@@ -4089,7 +4150,9 @@ function speakExerciseHow(exId) {
 
 function speakChatMessage(i) {
   var m = state.coachLog[i];
-  if (m && m.who === "bot") speakText(m.text);
+  if (!m || m.who !== "bot") { toast("Tap the speaker on a reply to hear it."); return; }
+  if (!VOICE.supported) { toast("No speech engine on this device."); return; }
+  if (!speakText(m.text)) toast("No speech engine on this device.");
 }
 
 /* ---------- toggles ---------- */
@@ -4136,7 +4199,7 @@ function refreshVoiceOptions() {
   var sel = $("#voiceSelect");
   if (!sel) return;
   var vs = voiceList();
-  if (!vs.length) { sel.innerHTML = '<option value="">No voices found yet</option>'; return; }
+  if (!vs.length) { sel.innerHTML = '<option value="">No browser voices found — device voice is used</option>'; return; }
   sel.innerHTML = '<option value="">Auto (preferred English voice)</option>' + vs.map(function (v) {
     return '<option value="' + esc(v.voiceURI) + '"' + (state.settings.voiceURI === v.voiceURI ? " selected" : "") + '>' + esc(v.name + " · " + v.lang) + '</option>';
   }).join("");
