@@ -3,7 +3,7 @@
 **Live web app:** https://dennysonkusale-png.github.io/fitquest/
 **Android APK:** https://github.com/dennysonkusale-png/fitquest/releases/latest
 
-Version 1.2.2 — voice: workouts, exercises and chatbot replies can be read aloud (browser speech on the web, a native TextToSpeech plugin in the Android app).
+Version 1.2.3 — voice: workouts, exercises and chatbot replies can be read aloud (browser speech on the web, a native TextToSpeech plugin in the Android app).
 
 ## Install
 
