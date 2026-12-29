@@ -3,7 +3,7 @@
 **Live web app:** https://dennysonkusale-png.github.io/fitquest/
 **Android APK:** https://github.com/dennysonkusale-png/fitquest/releases/latest
 
-Version 1.2 — voice: workouts, exercises and chatbot replies can be read aloud, published as a PWA and an Android app.
+Version 1.2.1 — voice: workouts, exercises and chatbot replies can be read aloud (browser speech on the web, a native TextToSpeech plugin in the Android app).
 
 ## Install
 
@@ -90,7 +90,7 @@ icons/                     app icons (192, 512, maskable, apple-touch)
 capacitor.config.json      Android wrapper config (appId com.denny.fitquest)
 package.json               Capacitor dependencies and the build script
 scripts/build-web.js       copies the web files into www/ for Capacitor
-scripts/patch-android.js   adds the stable signing config + version to the Android project
+scripts/patch-android.js   adds the stable signing config + version, the NativeTts plugin (Android text-to-speech) and the TTS <queries> entry to the Android project
 signing/                   the project signing key (see signing/README.md)
 .github/workflows/android.yml  builds the signed APK on every push to main and attaches it to the release
 ```
